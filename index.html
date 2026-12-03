@@ -114,7 +114,6 @@ td.desc{min-width:260px;max-width:460px}
 .bar i{display:block;height:100%}
 .s-HECHO{background:#3dbb8b}.s-PENDIENTE{background:#f5b94a}.s-EXPLICACION{background:#4f9be8}.s-DESARROLLADO{background:#2fb8b2}.s-VALIDACION{background:#8f82dd}.s-NOVIABLE{background:#b6bfca}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
-.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;background:currentColor;vertical-align:-1px}
 .rowbar{margin-bottom:12px}
 .rowbar .h{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
 .rowbar .h b{font-weight:600}
@@ -151,6 +150,41 @@ td.desc{min-width:260px;max-width:460px}
 .toast.err{background:#d9534f}
 .ro{opacity:.9}
 
+/* Interacción */
+.kpi.click,.rowbar.click,.lg,.drow{cursor:pointer}
+.kpi.click{transition:transform .12s,box-shadow .12s}
+.kpi.click:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(30,60,100,.14)}
+.rowbar.click{padding:6px 8px;margin:0 -8px 6px;border-radius:10px;transition:background .12s}
+.rowbar.click:hover{background:#eef5fc}
+.bar i[data-act]{cursor:pointer;transition:filter .12s}
+.bar i[data-act]:hover{filter:brightness(.88)}
+.s-VENC{background:#e46a5f}
+.dwrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.donut{width:170px;height:170px;flex:none}
+.donut .seg{cursor:pointer;transition:stroke-width .12s,opacity .12s}
+.donut:hover .seg{opacity:.55}
+.donut .seg:hover{opacity:1;stroke-width:25}
+.donut .dn{font-size:26px;font-weight:700;fill:var(--ink);pointer-events:none}
+.donut .dl{font-size:9px;fill:var(--mut);pointer-events:none}
+.dleg{flex:1;min-width:190px}
+.drow{display:grid;grid-template-columns:12px 1fr auto 42px;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;text-decoration:none;color:var(--ink)}
+.drow:hover{background:#eef5fc}
+.drow .mut{text-align:right}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:0}
+.lg{display:inline-flex;gap:6px;align-items:center;color:var(--mut);padding:2px 6px;border-radius:6px;text-decoration:none}
+.lg .sw{margin-right:2px}
+.lg[data-act]:hover{background:#eef5fc;color:var(--ink)}
+.legend{gap:6px 10px}
+.cols-chart{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding-bottom:2px}
+.mcol{display:flex;flex-direction:column;align-items:center;min-width:44px;flex:1}
+.mcol .stk{display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;gap:2px}
+.mcol .seg{border-radius:5px;cursor:pointer;transition:filter .12s}
+.mcol .seg:hover{filter:brightness(.88)}
+.mcol .ml{font-size:11.5px;color:var(--mut);margin-top:6px;white-space:nowrap;cursor:pointer}
+.mcol .ml:hover{color:var(--ink)}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--acc-soft);color:#1d57a0;border-radius:99px;padding:4px 12px;font-size:12.5px;font-weight:600}
+.tip{position:fixed;z-index:90;background:#1d3550;color:#fff;padding:7px 11px;border-radius:8px;font-size:12.5px;line-height:1.35;pointer-events:none;max-width:280px;white-space:pre-line;box-shadow:0 8px 24px rgba(20,40,70,.3)}
+.list .it[data-tip]{border-radius:6px}
 @media (max-width:899px){
   .app,.app.nav-off{grid-template-columns:minmax(0,1fr)}
   nav,.app.nav-off nav{display:flex;position:fixed;z-index:40;left:0;top:0;bottom:0;width:272px;transform:translateX(-102%);transition:transform .2s;box-shadow:none}
@@ -207,6 +241,7 @@ td.desc{min-width:260px;max-width:460px}
 
 <div id="modal" class="modal" hidden></div>
 <div id="toast" class="toast" hidden></div>
+<div id="tip" class="tip" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -237,7 +272,7 @@ let sb=null, yo=null;
 const S={proyectos:[],reqs:[],segs:[],inds:[],perfiles:[],audit:[]};
 const KEY={proyectos:'proyectos',requerimientos:'reqs',seguimientos:'segs',indicadores:'inds',perfiles:'perfiles'};
 const isAdmin=()=>yo&&yo.rol==='administrador';
-const F={q:'',proyecto:'',estado:'',resp:'',venc:false,sort:'fecha_compromiso',dir:1};
+const F={q:'',proyecto:'',estado:'',resp:'',venc:false,abiertos:false,mes:'',sort:'fecha_compromiso',dir:1};
 const A={q:'',tabla:'',accion:'',usuario:''};
 let rt=null,pres=null,modalCtx=null,dirty=false,curReq=null;
 
@@ -254,9 +289,36 @@ function stats(list){
   const total=list.length,valid=total-c['NO VIABLE'];
   return {c,total,hechos:c['HECHO'],cumpl:pct(c['HECHO'],valid),venc:list.filter(vencido).length,abiertos:list.filter(abierto).length};
 }
-function stackBar(c,total){return `<div class="bar" title="${total} requerimientos">${ESTADOS.map(e=>c[e]?`<i class="s-${ECLS[e]}" style="width:${c[e]*100/total}%" title="${esc(e)}: ${c[e]}"></i>`:'').join('')}</div>`}
-function legendHtml(){const col={'HECHO':'#3dbb8b','PENDIENTE':'#f5b94a','EXPLICACIÓN':'#4f9be8','DESARROLLADO':'#2fb8b2','PEND. VALIDACIÓN USUARIO':'#8f82dd','NO VIABLE':'#b6bfca'};
-  return `<div class="legend">${ESTADOS.map(e=>`<span style="color:${col[e]}"><b style="color:var(--mut);font-weight:500">${esc(e)}</b></span>`).join('')}</div>`}
+const COL={'HECHO':'#3dbb8b','PENDIENTE':'#f5b94a','EXPLICACIÓN':'#4f9be8','DESARROLLADO':'#2fb8b2','PEND. VALIDACIÓN USUARIO':'#8f82dd','NO VIABLE':'#b6bfca'};
+function stackBar(c,total,p){
+  return `<div class="bar">${ESTADOS.map(e=>c[e]?`<i class="s-${ECLS[e]}" style="width:${c[e]*100/total}%" data-act="goReq" ${p?`data-proyecto="${p.id}"`:''} data-estado="${esc(e)}" data-tip="${esc((p?p.nombre+'\n':'')+e+': '+c[e]+' de '+total)}"></i>`:'').join('')}</div>`;
+}
+function legendHtml(c){
+  return `<div class="legend">${ESTADOS.map(e=>`<a class="lg" data-act="goReq" data-estado="${esc(e)}" data-tip="Ver ${esc(e)}"><span class="sw" style="background:${COL[e]}"></span>${esc(e)}${c?` <b>${c[e]||0}</b>`:''}</a>`).join('')}</div>`;
+}
+function donut(c,total){
+  const R=54,C=2*Math.PI*R;let off=0;
+  const segs=ESTADOS.filter(e=>c[e]).map(e=>{
+    const len=c[e]/total*C;
+    const el=`<circle class="seg" r="${R}" cx="70" cy="70" fill="none" stroke="${COL[e]}" stroke-width="20" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" data-act="goReq" data-estado="${esc(e)}" data-tip="${esc(e)}\n${c[e]} requerimientos (${pct(c[e],total)}%)"></circle>`;
+    off+=len;return el;
+  });
+  return `<svg viewBox="0 0 140 140" class="donut" role="img" aria-label="Requerimientos por estado"><g transform="rotate(-90 70 70)">${segs.join('')}</g><text x="70" y="68" text-anchor="middle" class="dn">${total}</text><text x="70" y="84" text-anchor="middle" class="dl">requerimientos</text></svg>`;
+}
+function porMes(){
+  const m={};
+  S.reqs.forEach(r=>{const k=r.fecha_compromiso?r.fecha_compromiso.slice(0,7):'sin';const o=(m[k]=m[k]||{h:0,a:0,n:0});if(r.estado==='HECHO')o.h++;else if(r.estado==='NO VIABLE')o.n++;else o.a++});
+  const keys=Object.keys(m).filter(k=>k!=='sin').sort();if(m.sin)keys.push('sin');
+  return keys.map(k=>({k,...m[k],t:m[k].h+m[k].a+m[k].n}));
+}
+function mesLbl(k){if(k==='sin')return 'Sin fecha';const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];return M[Number(k.slice(5,7))-1]+' '+k.slice(0,4)}
+function mesChart(){
+  const ms=porMes();if(!ms.length)return '<div class="empty">Sin fechas de compromiso.</div>';
+  const max=Math.max(...ms.map(x=>x.t)),H=150;
+  const seg=(x,key,cls,etq,attrs)=>x[key]?`<div class="seg ${cls}" style="height:${Math.max(4,x[key]/max*H)}px" data-act="goReq" data-mes="${x.k}" ${attrs} data-tip="${esc(mesLbl(x.k))}\n${etq}: ${x[key]}"></div>`:'';
+  return `<div class="cols-chart" style="height:${H+26}px">${ms.map(x=>`<div class="mcol"><div class="stk" style="height:${H}px">${seg(x,'n','s-NOVIABLE','No viables','data-estado="NO VIABLE"')}${seg(x,'a','s-PENDIENTE','Abiertos','data-abiertos="1"')}${seg(x,'h','s-HECHO','Hechos','data-estado="HECHO"')}</div><div class="ml" data-act="goReq" data-mes="${x.k}" data-tip="${esc(mesLbl(x.k))}\nTotal: ${x.t}">${esc(mesLbl(x.k))}</div></div>`).join('')}</div>
+  <div class="legend"><a class="lg"><span class="sw" style="background:${COL['HECHO']}"></span>Hechos</a><a class="lg"><span class="sw" style="background:${COL['PENDIENTE']}"></span>Abiertos</a><a class="lg"><span class="sw" style="background:${COL['NO VIABLE']}"></span>No viables</a></div>`;
+}
 
 /* ---------- datos ---------- */
 async function fetchAll(table,order,asc){
@@ -394,30 +456,35 @@ async function render(){
 /* ---------- Panel ---------- */
 function vPanel(){
   const st=stats(S.reqs);
-  const kp=(n,t,c)=>`<div class="kpi ${c||''}"><div class="n">${n}</div><div class="t">${t}</div></div>`;
+  const viables=st.total-st.c['NO VIABLE'];
+  const kp=(n,t,c,attrs,tip)=>`<div class="kpi click ${c||''}" ${attrs} data-tip="${esc(tip)}"><div class="n">${n}</div><div class="t">${t}</div></div>`;
   const porProy=S.proyectos.map(p=>{const l=S.reqs.filter(r=>r.proyecto_id===p.id);return {p,l,s:stats(l)}}).filter(x=>x.l.length);
   const resp={};S.reqs.filter(abierto).forEach(r=>{const k=respDe(r);(resp[k]=resp[k]||{n:0,v:0});resp[k].n++;if(vencido(r))resp[k].v++});
   const rl=Object.entries(resp).sort((a,b)=>b[1].n-a[1].n).slice(0,8);const rmax=rl.length?rl[0][1].n:1;
   const h=hoy(),lim=new Date(Date.now()+14*864e5),limS=lim.getFullYear()+'-'+pad(lim.getMonth()+1)+'-'+pad(lim.getDate());
   const atras=S.reqs.filter(vencido).sort((a,b)=>a.fecha_compromiso.localeCompare(b.fecha_compromiso)).slice(0,8);
   const prox=S.reqs.filter(r=>abierto(r)&&r.fecha_compromiso&&r.fecha_compromiso>=h&&r.fecha_compromiso<=limS).sort((a,b)=>a.fecha_compromiso.localeCompare(b.fecha_compromiso)).slice(0,8);
-  const it=(r,txt)=>`<div class="it" data-act="abrirReq" data-id="${r.id}"><div><b>${esc((r.descripcion||'').slice(0,90))}</b><small>${esc(pname(r.proyecto_id))} · ${esc(respDe(r))}</small></div><div class="nw">${txt}</div></div>`;
+  const it=(r,txt)=>`<div class="it" data-act="abrirReq" data-id="${r.id}" data-tip="Abrir requerimiento"><div><b>${esc((r.descripcion||'').slice(0,90))}</b><small>${esc(pname(r.proyecto_id))} · ${esc(respDe(r))}</small></div><div class="nw">${txt}</div></div>`;
   const ind=S.inds.find(i=>i.automatico);
   return `
   <div class="cards">
-    ${kp(st.total,'Requerimientos')}
-    ${kp(st.cumpl+'%','Cumplimiento (hechos / viables)','ok')}
-    ${kp(st.abiertos,'Abiertos','warn')}
-    ${kp(st.venc,'Vencidos',st.venc?'bad':'')}
-    ${kp(S.proyectos.filter(p=>p.estado==='Activo').length,'Proyectos activos')}
+    ${kp(st.total,'Requerimientos','','data-act="goReq"','Ver todos los requerimientos')}
+    ${kp(st.cumpl+'%','Cumplimiento (hechos / viables)','ok','data-act="goReq" data-estado="HECHO"',st.hechos+' hechos de '+viables+' viables\nClic para ver los hechos')}
+    ${kp(st.abiertos,'Abiertos','warn','data-act="goReq" data-abiertos="1"','Ver los requerimientos abiertos')}
+    ${kp(st.venc,'Vencidos',st.venc?'bad':'','data-act="goReq" data-venc="1"','Ver los vencidos')}
+    ${kp(S.proyectos.filter(p=>p.estado==='Activo').length,'Proyectos activos','','data-act="goPage" data-page="proyectos"','Ir a Proyectos')}
   </div>
   <div class="cols">
+    <div class="panel"><h2>Estado general</h2>
+      ${st.total?`<div class="dwrap">${donut(st.c,st.total)}<div class="dleg">${ESTADOS.map(e=>`<a class="drow" data-act="goReq" data-estado="${esc(e)}" data-tip="Ver ${esc(e)}"><span class="sw" style="background:${COL[e]}"></span><span class="dname">${esc(e)}</span><b>${st.c[e]}</b><span class="mut">${pct(st.c[e],st.total)}%</span></a>`).join('')}</div></div>`:'<div class="empty">Aún no hay requerimientos.</div>'}
+    </div>
     <div class="panel"><h2>Avance por proyecto</h2>
-      ${porProy.length?porProy.map(x=>`<div class="rowbar"><div class="h"><b><a href="#/requerimientos/${x.p.id}">${esc(x.p.nombre)}</a></b><span class="mut">${x.s.hechos}/${x.s.total} · <span class="pct">${x.s.cumpl}%</span></span></div>${stackBar(x.s.c,x.s.total)}</div>`).join('')+legendHtml():'<div class="empty">Aún no hay requerimientos.</div>'}
+      ${porProy.length?porProy.map(x=>`<div class="rowbar"><div class="h"><b><a href="#/requerimientos/${x.p.id}" data-tip="Ver requerimientos de ${esc(x.p.nombre)}">${esc(x.p.nombre)}</a></b><span class="mut">${x.s.hechos}/${x.s.total} · <span class="pct">${x.s.cumpl}%</span></span></div>${stackBar(x.s.c,x.s.total,x.p)}</div>`).join('')+legendHtml():'<div class="empty">Aún no hay requerimientos.</div>'}
     </div>
     <div class="panel"><h2>Carga abierta por responsable</h2>
-      ${rl.length?rl.map(([k,v])=>`<div class="rowbar"><div class="h"><b>${esc(k)}</b><span class="mut">${v.n} abiertos${v.v?` · <span class="late">${v.v} vencidos</span>`:''}</span></div><div class="bar"><i class="s-PENDIENTE" style="width:${v.n*100/rmax}%"></i></div></div>`).join(''):'<div class="empty">Sin pendientes.</div>'}
+      ${rl.length?rl.map(([k,v])=>`<div class="rowbar click" data-act="goReq" data-resp="${esc(k)}" data-abiertos="1" data-tip="${esc(k)}\n${v.n} abiertos${v.v?' ('+v.v+' vencidos)':''}\nClic para ver el detalle"><div class="h"><b>${esc(k)}</b><span class="mut">${v.n} abiertos${v.v?` · <span class="late">${v.v} vencidos</span>`:''}</span></div><div class="bar"><i class="s-PENDIENTE" style="width:${(v.n-v.v)*100/rmax}%"></i><i class="s-VENC" style="width:${v.v*100/rmax}%"></i></div></div>`).join(''):'<div class="empty">Sin pendientes.</div>'}
     </div>
+    <div class="panel"><h2>Entregas por mes (fecha compromiso)</h2>${mesChart()}</div>
     <div class="panel"><h2>Vencidos</h2><div class="list">${atras.length?atras.map(r=>it(r,`<span class="late">${dias(r.fecha_compromiso,h)} d de retraso</span>`)).join(''):'<div class="empty">Nada vencido</div>'}</div></div>
     <div class="panel"><h2>Próximos 14 días</h2><div class="list">${prox.length?prox.map(r=>it(r,fdate(r.fecha_compromiso))).join(''):'<div class="empty">Sin entregas próximas.</div>'}</div></div>
   </div>
@@ -433,7 +500,7 @@ function vProyectos(){
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>${esc(p.nombre)}</h3><span class="badge b-${p.estado.replace(/ /g,'')}">${esc(p.estado)}</span></div>
       ${p.descripcion?`<div class="clip mut">${esc(p.descripcion)}</div>`:''}
       <div class="meta">${p.lider?'Líder: '+esc(p.lider)+'<br>':''}${p.fecha_inicio||p.fecha_fin?esc(fdate(p.fecha_inicio)||'—')+' → '+esc(fdate(p.fecha_fin)||'—'):''}</div>
-      <div><div class="h" style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="mut">${s.hechos} de ${s.total} hechos</span><span class="pct">${s.cumpl}%</span></div>${s.total?stackBar(s.c,s.total):'<div class="bar"></div>'}</div>
+      <div><div class="h" style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="mut">${s.hechos} de ${s.total} hechos</span><span class="pct">${s.cumpl}%</span></div>${s.total?stackBar(s.c,s.total,p):'<div class="bar"></div>'}</div>
       <div class="meta">${s.abiertos} abiertos${s.venc?` · <span class="late">${s.venc} vencidos</span>`:''}</div>
       <div class="acts"><a class="btn sm" href="#/requerimientos/${p.id}">Ver requerimientos</a>
       ${isAdmin()?`<button class="btn sm" data-act="editProy" data-id="${p.id}">Editar</button><button class="btn sm danger" data-act="delProy" data-id="${p.id}">Eliminar</button>`:''}</div>
@@ -468,6 +535,8 @@ function filtrados(){
     if(F.estado&&r.estado!==F.estado)return false;
     if(F.resp&&respDe(r)!==F.resp)return false;
     if(F.venc&&!vencido(r))return false;
+    if(F.abiertos&&!abierto(r))return false;
+    if(F.mes){const k=r.fecha_compromiso?r.fecha_compromiso.slice(0,7):'sin';if(k!==F.mes)return false}
     if(q){const t=[r.descripcion,r.detalle,r.proceso,r.indicador,r.responsable,r.co_responsable,r.tareas,pname(r.proyecto_id)].join(' ').toLowerCase();if(!t.includes(q))return false}
     return true;
   });
@@ -493,7 +562,9 @@ function vReqs(){
     <select data-f="proyecto">${opts(S.proyectos.map(p=>({v:p.id,t:p.nombre})),F.proyecto,'Todos los proyectos')}</select>
     <select data-f="estado">${opts(ESTADOS,F.estado,'Todos los estados')}</select>
     <select data-f="resp">${opts(resps,F.resp,'Todos los responsables')}</select>
+    <label class="chk"><input type="checkbox" data-f="abiertos" ${F.abiertos?'checked':''}> Solo abiertos</label>
     <label class="chk"><input type="checkbox" data-f="venc" ${F.venc?'checked':''}> Solo vencidos</label>
+    ${F.mes?`<span class="chip">Mes: ${esc(mesLbl(F.mes))} <a href="#" data-act="quitarMes" data-tip="Quitar filtro de mes">quitar</a></span>`:''}
     <span class="sp"></span>
     <button class="btn" data-act="limpiar">Limpiar</button>
     <button class="btn" data-act="exportReqs">Exportar</button>
@@ -701,12 +772,15 @@ document.addEventListener('click',async ev=>{
   if(act==='cerrar')return cerrarModal();
   if(act==='abrirReq'){if(ev.target.closest('select'))return;return abrirReq(id)}
   if(act==='quickEstado')return;
+  if(act==='goReq'){const d=t.dataset;Object.assign(F,{q:'',proyecto:d.proyecto||'',estado:d.estado||'',resp:d.resp||'',venc:d.venc==='1',abiertos:d.abiertos==='1',mes:d.mes||''});hideTip();if(location.hash==='#/requerimientos')render();else location.hash='#/requerimientos';return}
+  if(act==='goPage'){hideTip();location.hash='#/'+t.dataset.page;return}
+  if(act==='quitarMes'){ev.preventDefault();F.mes='';return render()}
   if(act==='newReq')return abrirReq(null);
   if(act==='newProy')return abrirProy(null);
   if(act==='editProy')return abrirProy(S.proyectos.find(p=>p.id===id));
   if(act==='editInd')return abrirInd(S.inds.find(i=>i.id===id));
   if(act==='sort'){const k=t.dataset.k;if(F.sort===k)F.dir*=-1;else{F.sort=k;F.dir=1}return render()}
-  if(act==='limpiar'){Object.assign(F,{q:'',proyecto:'',estado:'',resp:'',venc:false});location.hash='#/requerimientos';return render()}
+  if(act==='limpiar'){Object.assign(F,{q:'',proyecto:'',estado:'',resp:'',venc:false,abiertos:false,mes:''});if(location.hash!=='#/requerimientos'){location.hash='#/requerimientos';return}return render()}
   if(act==='exportReqs')return exportReqs();
   if(act==='exportAudit')return exportAudit();
   if(act==='addNote'){
@@ -735,6 +809,17 @@ document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='fq'||t.id==='aq'){clearTimeout(tq);tq=setTimeout(()=>{const pos=t.selectionStart;if(t.id==='fq')F.q=t.value;else A.q=t.value;render().then?.(()=>{});const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}},220)}
 });
+const tip=document.getElementById('tip');
+function hideTip(){tip.hidden=true}
+function moveTip(e){
+  const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+16;
+  if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-12;
+  tip.style.left=Math.max(6,x)+'px';tip.style.top=Math.max(6,y)+'px';
+}
+document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){hideTip();return}tip.textContent=t.dataset.tip;tip.hidden=false;moveTip(e)});
+document.addEventListener('mousemove',e=>{if(!tip.hidden)moveTip(e)});
+document.addEventListener('mouseout',e=>{if(!e.relatedTarget||!(e.relatedTarget.closest&&e.relatedTarget.closest('[data-tip]')))hideTip()});
+document.addEventListener('scroll',hideTip,true);
 document.addEventListener('submit',async ev=>{
   if(ev.target.id!=='fUsr')return;ev.preventDefault();
   const f=Object.fromEntries(new FormData(ev.target).entries());const b=ev.target.querySelector('button');b.disabled=true;
